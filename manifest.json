@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "0.5.0.0",
+        "changelog": "New \"Xtream Series\" section, separate from your own Shows library: categories, then series (with cover, plot, rating, genres), then seasons, then episodes. Episodes play directly on the TV where it supports the format.\n\nFaster big categories: folders are now capped at about 80 items. Big categories split into \"Recently added\" plus A\u2013Z, and busy letters split into ranges (e.g. \"Sab \u2013 Sch\").\n\nBackground preparation: your ticked categories are loaded in the background (at start-up, every 6 hours and after you save the settings) so they open instantly. You can switch it off in the settings.\n\nSubtitles now stay off unless you choose them (or the film has forced subtitles). Before, subtitles flagged \"default\" made Jellyfin convert the whole film.\n\nThe settings page has a Series category filter too.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/samstevenson3265-design/jellyfin-xtream-tv/releases/download/v0.5.0.0/xtream-tv_0.5.0.0.zip",
+        "checksum": "4da83d755fb73e14fa435a6e7e97f7dc",
+        "timestamp": "2026-12-02T18:11:53Z"
+      },
+      {
         "version": "0.4.0.0",
         "changelog": "New \"Xtream Films\" section, kept separate from your own Movies library: film categories with posters, ratings and years, tidied titles, and big categories split into \"Recently added\" and A\u2013Z so they open quickly. Films play directly on the TV without conversion where it supports the format, with seeking.\n\nCategory filter: the settings page now lists every live TV and film category with tick boxes, a search box and \"tick/untick all shown\" buttons. Untick what you don't watch and press Save.",
         "targetAbi": "12.4.0.0",
