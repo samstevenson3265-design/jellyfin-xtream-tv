@@ -129,6 +129,10 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
             SupportsProbing = true,
             RequiresOpening = false,
             RequiresClosing = false,
+
+            // Without this, Jellyfin lets ffmpeg analyse an unknown stream for up to 200 seconds
+            // before it starts. Two seconds is enough to find the video and audio in live TV.
+            AnalyzeDurationMs = 2000,
             MediaStreams =
             [
                 new MediaStream { Type = MediaStreamType.Video, Index = -1, IsInterlaced = true },

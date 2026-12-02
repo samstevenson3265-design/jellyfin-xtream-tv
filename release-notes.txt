@@ -1,3 +1,1 @@
-Fix: "Xtream Live TV" now appears under My Media. Version 0.2.0.0 forgot to register it with Jellyfin.
-
-Live TV: your provider's categories appear as folders. Channels load only when you open a category, and play from there. "Hide adult content" setting is on by default.
+Faster channel start-up: Jellyfin no longer spends up to 200 seconds analysing a live stream before playing it (now capped at 2 seconds).
