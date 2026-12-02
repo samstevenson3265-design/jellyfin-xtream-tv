@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "0.2.0.0",
+        "changelog": "Live TV: your provider's categories appear as folders under \"Xtream Live TV\" in Jellyfin. Channels load only when you open a category, and play from there. Adds a \"Hide adult content\" setting (on by default).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/samstevenson3265-design/jellyfin-xtream-tv/releases/download/v0.2.0.0/xtream-tv_0.2.0.0.zip",
+        "checksum": "b14b481c645e491773362497bfaffff3",
+        "timestamp": "2026-12-02T11:51:07Z"
+      },
+      {
         "version": "0.1.0.0",
         "changelog": "First release: settings page with Xtream login and a connection test.",
         "targetAbi": "12.4.0.0",
