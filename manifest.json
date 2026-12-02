@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "0.5.1.0",
+        "changelog": "Live TV sound in sync: live channels are now repackaged by Jellyfin with clean timing instead of being sent raw to the TV, which on LG TVs could leave the sound a second or more behind. Same video and audio quality; starts about two seconds later. A new \"Fastest live TV start\" setting switches back to direct play.\n\nNo more needless re-encoding: provider streams rarely state their bitrate, which made Jellyfin re-encode them in software whenever it couldn't play them directly. The add-on now fills in an estimate, so Jellyfin passes the video through untouched. Interlaced channels (common on UK HD) are no longer re-encoded either; the TV deinterlaces them itself.\n\nTidier episode titles: \"Show (2011) - S01E01 - Pilot\" now shows as \"Pilot\".",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/samstevenson3265-design/jellyfin-xtream-tv/releases/download/v0.5.1.0/xtream-tv_0.5.1.0.zip",
+        "checksum": "85fb0f56ab44c67a0a7351d3c6934d26",
+        "timestamp": "2026-12-02T18:31:37Z"
+      },
+      {
         "version": "0.5.0.0",
         "changelog": "New \"Xtream Series\" section, separate from your own Shows library: categories, then series (with cover, plot, rating, genres), then seasons, then episodes. Episodes play directly on the TV where it supports the format.\n\nFaster big categories: folders are now capped at about 80 items. Big categories split into \"Recently added\" plus A\u2013Z, and busy letters split into ranges (e.g. \"Sab \u2013 Sch\").\n\nBackground preparation: your ticked categories are loaded in the background (at start-up, every 6 hours and after you save the settings) so they open instantly. You can switch it off in the settings.\n\nSubtitles now stay off unless you choose them (or the film has forced subtitles). Before, subtitles flagged \"default\" made Jellyfin convert the whole film.\n\nThe settings page has a Series category filter too.",
         "targetAbi": "12.4.0.0",
