@@ -5,7 +5,7 @@
     <title>Xtream TV</title>
 </head>
 <body>
-    <div id="XtreamTvConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button">
+    <div id="XtreamTvConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
         <div data-role="content">
             <div class="content-primary">
                 <h2>Xtream TV</h2>
@@ -23,6 +23,13 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="Password">Password</label>
                         <input id="Password" name="Password" type="password" is="emby-input" autocomplete="off" />
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="HideAdultContent" name="HideAdultContent" type="checkbox" is="emby-checkbox" />
+                            <span>Hide adult content</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Hides categories and channels your provider marks as adult, or whose names look adult.</div>
                     </div>
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
@@ -48,6 +55,7 @@
                         document.querySelector('#BaseUrl').value = config.BaseUrl || '';
                         document.querySelector('#Username').value = config.Username || '';
                         document.querySelector('#Password').value = config.Password || '';
+                        document.querySelector('#HideAdultContent').checked = config.HideAdultContent !== false;
                         Dashboard.hideLoadingMsg();
                     });
                 });
@@ -60,6 +68,7 @@
                         config.BaseUrl = document.querySelector('#BaseUrl').value.trim();
                         config.Username = document.querySelector('#Username').value.trim();
                         config.Password = document.querySelector('#Password').value.trim();
+                        config.HideAdultContent = document.querySelector('#HideAdultContent').checked;
                         ApiClient.updatePluginConfiguration(XtreamTvConfig.pluginUniqueId, config).then(function (result) {
                             Dashboard.processPluginConfigurationUpdateResult(result);
                         });

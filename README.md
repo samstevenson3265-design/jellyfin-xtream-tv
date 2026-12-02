@@ -2,7 +2,7 @@
 
 A Jellyfin 12.4+ plugin that brings an Xtream Codes IPTV provider into Jellyfin the way IPTV apps do: categories first, contents loaded when you open them, streams started without the long wait.
 
-**Status:** early. Version 0.1 has the settings page and a connection test.
+**Status:** early. Version 0.2 adds Live TV categories as browsable folders.
 
 ## Install
 

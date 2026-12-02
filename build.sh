@@ -3,7 +3,8 @@
 set -e
 cd "$(dirname "$0")"
 
-VERSION="0.1.0.0"
+# The version comes from meta.json, so the plugin folder name always matches it.
+VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' meta.json | head -1)
 
 # Find Jellyfin's data folder on this Mac.
 if [ -d "$HOME/Library/Application Support/jellyfin" ]; then
@@ -17,8 +18,9 @@ fi
 
 PLUGIN_DIR="$JF_DATA/plugins/XtreamTV_$VERSION"
 
-echo "▶ Building..."
-dotnet publish Jellyfin.Plugin.XtreamTv/Jellyfin.Plugin.XtreamTv.csproj -c Release -o bin/publish --nologo -v quiet
+echo "▶ Building version $VERSION..."
+dotnet publish Jellyfin.Plugin.XtreamTv/Jellyfin.Plugin.XtreamTv.csproj -c Release -o bin/publish --nologo -v quiet \
+  -p:Version="$VERSION" -p:AssemblyVersion="$VERSION" -p:FileVersion="$VERSION"
 
 echo "▶ Installing into: $PLUGIN_DIR"
 mkdir -p "$PLUGIN_DIR"

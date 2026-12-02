@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.XtreamTv.Xtream;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Common.Net;
 using Microsoft.AspNetCore.Authorization;
@@ -42,35 +43,18 @@ public class XtreamTvController : ControllerBase
     [HttpPost("TestConnection")]
     public async Task<ActionResult<ConnectionTestResult>> TestConnection(CancellationToken cancellationToken)
     {
-        var config = Plugin.Instance?.Configuration;
-        if (config is null
-            || string.IsNullOrWhiteSpace(config.BaseUrl)
-            || string.IsNullOrWhiteSpace(config.Username)
-            || string.IsNullOrWhiteSpace(config.Password))
+        var connection = XtreamConnection.FromConfiguration(Plugin.Instance?.Configuration);
+        if (connection is null)
         {
             return new ConnectionTestResult(false, "Fill in the server address, username and password, then press Save.");
         }
-
-        var baseUrl = config.BaseUrl.Trim().TrimEnd('/');
-        if (!baseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            && !baseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            baseUrl = "http://" + baseUrl;
-        }
-
-        var url = string.Format(
-            CultureInfo.InvariantCulture,
-            "{0}/player_api.php?username={1}&password={2}",
-            baseUrl,
-            Uri.EscapeDataString(config.Username.Trim()),
-            Uri.EscapeDataString(config.Password.Trim()));
 
         try
         {
             var client = _httpClientFactory.CreateClient(NamedClient.Default);
             client.Timeout = TimeSpan.FromSeconds(20);
 
-            using var response = await client.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            using var response = await client.GetAsync(connection.ApiUrl(), cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 return new ConnectionTestResult(false, $"The server answered with HTTP {(int)response.StatusCode}. Check the server address.");
@@ -85,17 +69,16 @@ public class XtreamTvController : ControllerBase
                 return new ConnectionTestResult(false, "The server replied, but not like an Xtream server. Check the address.");
             }
 
-            var auth = ReadString(userInfo, "auth");
-            if (auth != "1")
+            if (JsonRead.String(userInfo, "auth") != "1")
             {
                 return new ConnectionTestResult(false, "Login refused. Check the username and password.");
             }
 
-            var status = ReadString(userInfo, "status") ?? "unknown";
-            var maxConnections = ReadString(userInfo, "max_connections") ?? "?";
-            var activeConnections = ReadString(userInfo, "active_cons") ?? "?";
+            var status = JsonRead.String(userInfo, "status") ?? "unknown";
+            var maxConnections = JsonRead.String(userInfo, "max_connections") ?? "?";
+            var activeConnections = JsonRead.String(userInfo, "active_cons") ?? "?";
             var expiry = "no expiry date given";
-            var expRaw = ReadString(userInfo, "exp_date");
+            var expRaw = JsonRead.String(userInfo, "exp_date");
             if (long.TryParse(expRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var expSeconds) && expSeconds > 0)
             {
                 expiry = "expires " + DateTimeOffset.FromUnixTimeSeconds(expSeconds).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
@@ -118,23 +101,6 @@ public class XtreamTvController : ControllerBase
         {
             return new ConnectionTestResult(false, "The server replied with something that isn't valid Xtream data.");
         }
-    }
-
-    private static string? ReadString(JsonElement parent, string name)
-    {
-        if (!parent.TryGetProperty(name, out var value))
-        {
-            return null;
-        }
-
-        return value.ValueKind switch
-        {
-            JsonValueKind.String => value.GetString(),
-            JsonValueKind.Number => value.GetRawText(),
-            JsonValueKind.True => "1",
-            JsonValueKind.False => "0",
-            _ => null
-        };
     }
 }
 

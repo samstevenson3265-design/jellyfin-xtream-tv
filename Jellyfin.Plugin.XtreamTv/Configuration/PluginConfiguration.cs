@@ -21,4 +21,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the Xtream password.
     /// </summary>
     public string Password { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether adult categories and channels are hidden.
+    /// </summary>
+    public bool HideAdultContent { get; set; } = true;
 }

@@ -1,1 +1,1 @@
-First release: settings page with Xtream login and a connection test.
+Live TV: your provider's categories appear as folders under "Xtream Live TV" in Jellyfin. Channels load only when you open a category, and play from there. Adds a "Hide adult content" setting (on by default).
