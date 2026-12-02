@@ -118,7 +118,7 @@ public static class FolderSplitter
     /// </summary>
     /// <param name="idAfterPrefix">The folder id without its prefix, e.g. "12~az~S".</param>
     /// <returns>The category id and the rest.</returns>
-    public static (string CategoryId, string Rest) Parse(string idAfterPrefix)
+    public static (string CategoryId, string Remainder) Parse(string idAfterPrefix)
     {
         var at = idAfterPrefix.IndexOf('~', StringComparison.Ordinal);
         return at >= 0 ? (idAfterPrefix[..at], idAfterPrefix[at..]) : (idAfterPrefix, string.Empty);
