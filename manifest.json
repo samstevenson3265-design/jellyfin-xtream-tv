@@ -7,6 +7,15 @@
     "owner": "samstevenson3265-design",
     "category": "Live TV",
     "imageUrl": "",
-    "versions": []
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "First release: settings page with Xtream login and a connection test.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/samstevenson3265-design/jellyfin-xtream-tv/releases/download/v0.1.0.0/xtream-tv_0.1.0.0.zip",
+        "checksum": "94307655de1b70e982550e43c1cc5d86",
+        "timestamp": "2026-12-02T11:40:26Z"
+      }
+    ]
   }
 ]
