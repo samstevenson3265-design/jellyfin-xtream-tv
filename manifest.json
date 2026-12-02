@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "0.3.0.0",
+        "changelog": "Live channels now play like an IPTV app: the first time a channel plays, the add-on checks its format (about a second) and remembers it. From then on Jellyfin relays the stream to your TV untouched, with no conversion, so the TV plays it natively. If a stream can't be checked, it falls back to conversion with a short (2 second) analysis instead of up to 200 seconds.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/samstevenson3265-design/jellyfin-xtream-tv/releases/download/v0.3.0.0/xtream-tv_0.3.0.0.zip",
+        "checksum": "84e69796bbdff04311d22359bcbb495a",
+        "timestamp": "2026-12-02T12:54:29Z"
+      },
+      {
         "version": "0.2.1.0",
         "changelog": "Fix: \"Xtream Live TV\" now appears under My Media. Version 0.2.0.0 forgot to register it with Jellyfin.\n\nLive TV: your provider's categories appear as folders. Channels load only when you open a category, and play from there. \"Hide adult content\" setting is on by default.",
         "targetAbi": "12.4.0.0",
