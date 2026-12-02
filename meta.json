@@ -1,6 +1,6 @@
 {
   "category": "Live TV",
-  "changelog": "Much faster channel start-up.",
+  "changelog": "Live channels play without conversion.",
   "description": "Fast, IPTV-app-style Live TV, films and series from an Xtream Codes provider.",
   "guid": "26062f56-bb61-4652-9205-cf24eb04dc1b",
   "name": "Xtream TV",
@@ -8,7 +8,7 @@
   "owner": "Sam",
   "targetAbi": "12.4.0.0",
   "timestamp": "2026-12-02T00:00:00Z",
-  "version": "0.2.2.0",
+  "version": "0.3.0.0",
   "status": "Active",
   "autoUpdate": false,
   "assemblies": []

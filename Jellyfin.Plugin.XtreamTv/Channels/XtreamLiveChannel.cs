@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.XtreamTv.Playback;
 using Jellyfin.Plugin.XtreamTv.Xtream;
 using MediaBrowser.Controller.Channels;
 using MediaBrowser.Controller.Providers;
@@ -24,17 +24,20 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
     private const string StreamPrefix = "live_";
 
     private readonly XtreamClient _client;
+    private readonly StreamSourceBuilder _sourceBuilder;
     private readonly ILogger<XtreamLiveChannel> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="XtreamLiveChannel"/> class.
     /// </summary>
-    /// <param name="httpClientFactory">HTTP client factory.</param>
+    /// <param name="client">The Xtream API client.</param>
+    /// <param name="sourceBuilder">Builds playable media sources.</param>
     /// <param name="logger">Logger.</param>
-    public XtreamLiveChannel(IHttpClientFactory httpClientFactory, ILogger<XtreamLiveChannel> logger)
+    public XtreamLiveChannel(XtreamClient client, StreamSourceBuilder sourceBuilder, ILogger<XtreamLiveChannel> logger)
     {
+        _client = client;
+        _sourceBuilder = sourceBuilder;
         _logger = logger;
-        _client = new XtreamClient(httpClientFactory, logger);
     }
 
     /// <inheritdoc />
@@ -51,7 +54,7 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
             // Changing provider, account or the adult filter makes Jellyfin drop its cached folders.
             var config = Plugin.Instance?.Configuration;
             var connection = XtreamConnection.FromConfiguration(config);
-            return (connection?.CacheKey() ?? "none") + "|adult:" + (config?.HideAdultContent ?? true) + "|v2";
+            return (connection?.CacheKey() ?? "none") + "|adult:" + (config?.HideAdultContent ?? true) + "|v3";
         }
     }
 
@@ -103,44 +106,25 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
     }
 
     /// <inheritdoc />
-    public Task<IEnumerable<MediaSourceInfo>> GetChannelItemMediaInfo(string id, CancellationToken cancellationToken)
+    public async Task<IEnumerable<MediaSourceInfo>> GetChannelItemMediaInfo(string id, CancellationToken cancellationToken)
     {
         var connection = XtreamConnection.FromConfiguration(Plugin.Instance?.Configuration);
         if (connection is null || !id.StartsWith(StreamPrefix, StringComparison.Ordinal))
         {
-            return Task.FromResult(Enumerable.Empty<MediaSourceInfo>());
+            return [];
         }
 
         var streamId = id[StreamPrefix.Length..];
 
         // The stream URL is built here, at play time, so the login never gets saved in Jellyfin's database.
-        var source = new MediaSourceInfo
-        {
-            Name = "Live",
-            Path = connection.LiveStreamUrl(streamId, "ts"),
-            Protocol = MediaProtocol.Http,
-            EncoderProtocol = MediaProtocol.Http,
-            Container = "ts",
-            IsRemote = true,
-            IsInfiniteStream = true,
-            SupportsDirectPlay = false,
-            SupportsDirectStream = true,
-            SupportsTranscoding = true,
-            SupportsProbing = true,
-            RequiresOpening = false,
-            RequiresClosing = false,
+        var source = await _sourceBuilder.BuildAsync(
+            "live:" + streamId,
+            connection.LiveStreamUrl(streamId, "ts"),
+            "ts",
+            isLive: true,
+            cancellationToken).ConfigureAwait(false);
 
-            // Without this, Jellyfin lets ffmpeg analyse an unknown stream for up to 200 seconds
-            // before it starts. Two seconds is enough to find the video and audio in live TV.
-            AnalyzeDurationMs = 2000,
-            MediaStreams =
-            [
-                new MediaStream { Type = MediaStreamType.Video, Index = -1, IsInterlaced = true },
-                new MediaStream { Type = MediaStreamType.Audio, Index = -1 },
-            ],
-        };
-
-        return Task.FromResult<IEnumerable<MediaSourceInfo>>([source]);
+        return [source];
     }
 
     /// <inheritdoc />

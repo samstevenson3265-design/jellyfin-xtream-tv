@@ -1,1 +1,1 @@
-Faster channel start-up: Jellyfin no longer spends up to 200 seconds analysing a live stream before playing it (now capped at 2 seconds).
+Live channels now play like an IPTV app: the first time a channel plays, the add-on checks its format (about a second) and remembers it. From then on Jellyfin relays the stream to your TV untouched, with no conversion, so the TV plays it natively. If a stream can't be checked, it falls back to conversion with a short (2 second) analysis instead of up to 200 seconds.

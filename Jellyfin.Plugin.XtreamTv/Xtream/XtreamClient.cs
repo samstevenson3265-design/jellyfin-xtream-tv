@@ -32,14 +32,14 @@ public record XtreamLiveStream(string StreamId, string Name, string? Icon, int? 
 public sealed class XtreamClient
 {
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly ILogger _logger;
+    private readonly ILogger<XtreamClient> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="XtreamClient"/> class.
     /// </summary>
     /// <param name="httpClientFactory">HTTP client factory.</param>
     /// <param name="logger">Logger.</param>
-    public XtreamClient(IHttpClientFactory httpClientFactory, ILogger logger)
+    public XtreamClient(IHttpClientFactory httpClientFactory, ILogger<XtreamClient> logger)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
