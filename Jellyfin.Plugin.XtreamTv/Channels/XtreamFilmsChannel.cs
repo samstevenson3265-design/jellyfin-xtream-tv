@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,19 +17,13 @@ namespace Jellyfin.Plugin.XtreamTv.Channels;
 /// <summary>
 /// The provider's films, kept in their own "Xtream Films" section, apart from the local Movies library.
 /// </summary>
-/// <remarks>
-/// Jellyfin adds every item in a folder to its database the first time the folder is opened, which
-/// takes a moment per item. Big categories are therefore split into "Recently added" and A–Z folders
-/// so every folder opens quickly.
-/// </remarks>
 public class XtreamFilmsChannel : IChannel, IRequiresMediaInfoCallback, IDisableMediaSourceDisplay
 {
+    /// <summary>The section name, also used to find it in Jellyfin.</summary>
+    public const string ChannelName = "Xtream Films";
+
     private const string CategoryPrefix = "vodcat_";
-    private const string RecentSuffix = "~new";
-    private const string LetterSuffix = "~az~";
     private const string FilmPrefix = "vod_";
-    private const int SplitAbove = 150;
-    private const int RecentCount = 60;
 
     private readonly XtreamClient _client;
     private readonly StreamSourceBuilder _sourceBuilder;
@@ -50,7 +43,7 @@ public class XtreamFilmsChannel : IChannel, IRequiresMediaInfoCallback, IDisable
     }
 
     /// <inheritdoc />
-    public string Name => "Xtream Films";
+    public string Name => ChannelName;
 
     /// <inheritdoc />
     public string Description => "Films from your Xtream provider, kept apart from your own Movies library.";
@@ -62,7 +55,7 @@ public class XtreamFilmsChannel : IChannel, IRequiresMediaInfoCallback, IDisable
         {
             var config = Plugin.Instance?.Configuration;
             var connection = XtreamConnection.FromConfiguration(config);
-            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Vod).Version() + "|v1";
+            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Vod).Version() + "|v2";
         }
     }
 
@@ -111,54 +104,17 @@ public class XtreamFilmsChannel : IChannel, IRequiresMediaInfoCallback, IDisable
             return new ChannelItemResult();
         }
 
-        var rest = folderId[CategoryPrefix.Length..];
-        var films = await GetFilmsAsync(connection, CategoryIdOf(rest), filter, cancellationToken).ConfigureAwait(false);
+        var (categoryId, rest) = FolderSplitter.Parse(folderId[CategoryPrefix.Length..]);
+        var films = await GetFilmsAsync(connection, categoryId, filter, cancellationToken).ConfigureAwait(false);
+        var split = FolderSplitter.Resolve(films, CategoryPrefix + categoryId, rest);
 
-        if (rest.EndsWith(RecentSuffix, StringComparison.Ordinal))
+        if (split.Folders is not null)
         {
-            var recent = films
-                .OrderByDescending(f => f.Stream.Added ?? DateTime.MinValue)
-                .Take(RecentCount);
-            return ToResult(recent);
+            return new ChannelItemResult { Items = split.Folders, TotalRecordCount = split.Folders.Count };
         }
 
-        var letterAt = rest.IndexOf(LetterSuffix, StringComparison.Ordinal);
-        if (letterAt >= 0)
-        {
-            var letter = rest[(letterAt + LetterSuffix.Length)..];
-            return ToResult(films.Where(f => f.Letter == letter).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase));
-        }
-
-        // A whole category: small ones are listed directly, big ones are split up.
-        if (films.Count <= SplitAbove)
-        {
-            return ToResult(films);
-        }
-
-        var categoryId = CategoryIdOf(rest);
-        var folders = new List<ChannelItemInfo>
-        {
-            new()
-            {
-                Id = CategoryPrefix + categoryId + RecentSuffix,
-                Name = "Recently added",
-                Type = ChannelItemType.Folder,
-                FolderType = ChannelFolderType.Container,
-            }
-        };
-
-        folders.AddRange(films
-            .GroupBy(f => f.Letter)
-            .OrderBy(g => g.Key == "#" ? "0" : g.Key, StringComparer.Ordinal)
-            .Select(g => new ChannelItemInfo
-            {
-                Id = CategoryPrefix + categoryId + LetterSuffix + g.Key,
-                Name = string.Format(CultureInfo.InvariantCulture, "{0}  ({1})", g.Key == "#" ? "0–9" : g.Key, g.Count()),
-                Type = ChannelItemType.Folder,
-                FolderType = ChannelFolderType.Container,
-            }));
-
-        return new ChannelItemResult { Items = folders, TotalRecordCount = folders.Count };
+        var items = (split.Entries ?? Enumerable.Empty<SplitEntry<XtreamVodStream>>()).Select(ToItem).ToList();
+        return new ChannelItemResult { Items = items, TotalRecordCount = items.Count };
     }
 
     /// <inheritdoc />
@@ -198,40 +154,33 @@ public class XtreamFilmsChannel : IChannel, IRequiresMediaInfoCallback, IDisable
         return [];
     }
 
-    private static string CategoryIdOf(string rest)
+    private static ChannelItemInfo ToItem(SplitEntry<XtreamVodStream> entry)
     {
-        var end = rest.IndexOf('~', StringComparison.Ordinal);
-        return end >= 0 ? rest[..end] : rest;
-    }
+        var film = entry.Value;
+        var (_, cleanedYear) = TitleCleaner.Clean(film.Name);
+        var year = film.Year ?? cleanedYear;
 
-    private static ChannelItemResult ToResult(IEnumerable<Film> films)
-    {
-        var items = films.Select(f =>
+        var item = new ChannelItemInfo
         {
-            var item = new ChannelItemInfo
-            {
-                Id = FilmPrefix + f.Stream.StreamId + "." + f.Stream.Extension,
-                Name = f.Name,
-                ImageUrl = f.Stream.Poster,
-                Type = ChannelItemType.Media,
-                MediaType = ChannelMediaType.Video,
-                ContentType = ChannelMediaContentType.Movie,
-                IsLiveStream = false,
-                CommunityRating = f.Stream.Rating,
-                ProductionYear = f.Year,
-                PremiereDate = f.Year is int y ? new DateTime(y, 1, 1, 0, 0, 0, DateTimeKind.Utc) : null,
-                DateCreated = f.Stream.Added,
-            };
+            Id = FilmPrefix + film.StreamId + "." + film.Extension,
+            Name = entry.Name,
+            ImageUrl = film.Poster,
+            Type = ChannelItemType.Media,
+            MediaType = ChannelMediaType.Video,
+            ContentType = ChannelMediaContentType.Movie,
+            IsLiveStream = false,
+            CommunityRating = film.Rating,
+            ProductionYear = year,
+            PremiereDate = year is int y ? new DateTime(y, 1, 1, 0, 0, 0, DateTimeKind.Utc) : null,
+            DateCreated = film.Added,
+        };
 
-            if (f.Stream.TmdbId is not null)
-            {
-                item.ProviderIds["Tmdb"] = f.Stream.TmdbId;
-            }
+        if (film.TmdbId is not null)
+        {
+            item.ProviderIds["Tmdb"] = film.TmdbId;
+        }
 
-            return item;
-        }).ToList();
-
-        return new ChannelItemResult { Items = items, TotalRecordCount = items.Count };
+        return item;
     }
 
     private async Task<ChannelItemResult> GetCategoriesAsync(XtreamConnection connection, CategoryFilter filter, CancellationToken cancellationToken)
@@ -253,18 +202,16 @@ public class XtreamFilmsChannel : IChannel, IRequiresMediaInfoCallback, IDisable
         return new ChannelItemResult { Items = items, TotalRecordCount = items.Count };
     }
 
-    private async Task<List<Film>> GetFilmsAsync(XtreamConnection connection, string categoryId, CategoryFilter filter, CancellationToken cancellationToken)
+    private async Task<List<SplitEntry<XtreamVodStream>>> GetFilmsAsync(XtreamConnection connection, string categoryId, CategoryFilter filter, CancellationToken cancellationToken)
     {
         var streams = await _client.GetVodStreamsAsync(connection, categoryId, cancellationToken).ConfigureAwait(false);
         return streams
             .Where(s => filter.ShowsItem(s.Name, s.IsAdult))
             .Select(s =>
             {
-                var (name, year) = TitleCleaner.Clean(s.Name);
-                return new Film(s, name, s.Year ?? year, TitleCleaner.Letter(name));
+                var (name, _) = TitleCleaner.Clean(s.Name);
+                return new SplitEntry<XtreamVodStream>(s, name, TitleCleaner.Letter(name), s.Added);
             })
             .ToList();
     }
-
-    private sealed record Film(XtreamVodStream Stream, string Name, int? Year, string Letter);
 }

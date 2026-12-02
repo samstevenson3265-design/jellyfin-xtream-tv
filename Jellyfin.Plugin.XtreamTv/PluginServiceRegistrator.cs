@@ -20,5 +20,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<StreamSourceBuilder>();
         serviceCollection.AddSingleton<IChannel, XtreamLiveChannel>();
         serviceCollection.AddSingleton<IChannel, XtreamFilmsChannel>();
+        serviceCollection.AddSingleton<IChannel, XtreamSeriesChannel>();
     }
 }

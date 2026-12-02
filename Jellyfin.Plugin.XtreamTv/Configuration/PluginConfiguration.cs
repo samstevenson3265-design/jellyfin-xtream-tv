@@ -37,5 +37,16 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the ids of film categories the user has switched off.
     /// </summary>
     public string[] HiddenVodCategories { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the ids of series categories the user has switched off.
+    /// </summary>
+    public string[] HiddenSeriesCategories { get; set; } = [];
 #pragma warning restore CA1819
+
+    /// <summary>
+    /// Gets or sets a value indicating whether ticked categories are prepared in the background,
+    /// so they open instantly.
+    /// </summary>
+    public bool PrepareInBackground { get; set; } = true;
 }

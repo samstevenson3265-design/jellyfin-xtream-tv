@@ -108,6 +108,17 @@ public sealed class StreamSourceBuilder
 
     private static void ApplyFormat(MediaSourceInfo source, StreamFormat format, string providerContainer)
     {
+        // Like IPTV apps, leave subtitles off unless the stream insists (forced subtitles) or the viewer
+        // picks them. Many provider files flag picture-based subtitles as "default", which would make
+        // Jellyfin burn them into the picture and convert the whole film.
+        foreach (var stream in format.MediaStreams)
+        {
+            if (stream.Type == MediaStreamType.Subtitle && !stream.IsForced)
+            {
+                stream.IsDefault = false;
+            }
+        }
+
         source.MediaStreams = format.MediaStreams;
         source.Bitrate = format.Bitrate;
         if (!source.IsInfiniteStream)

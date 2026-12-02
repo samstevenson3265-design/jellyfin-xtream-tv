@@ -19,6 +19,9 @@ namespace Jellyfin.Plugin.XtreamTv.Channels;
 /// </summary>
 public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableMediaSourceDisplay
 {
+    /// <summary>The section name, also used to find it in Jellyfin.</summary>
+    public const string ChannelName = "Xtream Live TV";
+
     private const string CategoryPrefix = "livecat_";
     private const string StreamPrefix = "live_";
 
@@ -40,7 +43,7 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
     }
 
     /// <inheritdoc />
-    public string Name => "Xtream Live TV";
+    public string Name => ChannelName;
 
     /// <inheritdoc />
     public string Description => "Live TV from your Xtream provider, by category.";

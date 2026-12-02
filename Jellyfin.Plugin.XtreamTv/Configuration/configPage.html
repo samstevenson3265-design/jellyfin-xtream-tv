@@ -40,7 +40,7 @@
                             <input id="HideAdultContent" name="HideAdultContent" type="checkbox" is="emby-checkbox" />
                             <span>Hide adult content</span>
                         </label>
-                        <div class="fieldDescription checkboxFieldDescription">Hides categories, channels and films your provider marks as adult, or whose names look adult.</div>
+                        <div class="fieldDescription checkboxFieldDescription">Hides categories, channels, films and series your provider marks as adult, or whose names look adult.</div>
                     </div>
                     <div>
                         <button is="emby-button" type="button" id="XtreamTvTestButton" class="raised block emby-button">
@@ -73,6 +73,29 @@
                         <div class="xt-list" id="XtList-vod">Loading…</div>
                     </div>
 
+                    <div class="xt-section">
+                        <h3>Series categories</h3>
+                        <p class="fieldDescription">Untick the series categories you don't want and press <b>Save</b>. They disappear from <b>Xtream Series</b>.</p>
+                        <div class="xt-tools">
+                            <input type="search" id="XtSearch-series" placeholder="Search series categories" />
+                            <button type="button" data-kind="series" data-tick="1" class="xt-bulk">Tick all shown</button>
+                            <button type="button" data-kind="series" data-tick="0" class="xt-bulk">Untick all shown</button>
+                            <span class="xt-count" id="XtCount-series"></span>
+                        </div>
+                        <div class="xt-list" id="XtList-series">Loading…</div>
+                    </div>
+
+                    <div class="xt-section">
+                        <h3>Speed</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="PrepareInBackground" name="PrepareInBackground" type="checkbox" is="emby-checkbox" />
+                                <span>Prepare ticked categories in the background</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Jellyfin takes a moment per item the first time a folder opens. With this on, your ticked categories are loaded in the background (at start-up, every 6 hours and after you save), so they open instantly. Works best once you've unticked what you don't watch.</div>
+                        </div>
+                    </div>
+
                     <div style="margin-top: 2em;">
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
                             <span>Save</span>
@@ -85,7 +108,7 @@
             (function () {
                 var pluginId = '26062f56-bb61-4652-9205-cf24eb04dc1b';
                 var page = document.querySelector('#XtreamTvConfigPage');
-                var lists = { live: null, vod: null };
+                var lists = { live: null, vod: null, series: null };
 
                 function pick(obj, a, b) {
                     return obj[a] !== undefined ? obj[a] : obj[b];
@@ -171,7 +194,7 @@
                     });
                 }
 
-                ['live', 'vod'].forEach(function (kind) {
+                ['live', 'vod', 'series'].forEach(function (kind) {
                     page.querySelector('#XtSearch-' + kind).addEventListener('input', function () {
                         render(kind);
                     });
@@ -195,9 +218,11 @@
                         page.querySelector('#Username').value = config.Username || '';
                         page.querySelector('#Password').value = config.Password || '';
                         page.querySelector('#HideAdultContent').checked = config.HideAdultContent !== false;
+                        page.querySelector('#PrepareInBackground').checked = config.PrepareInBackground !== false;
                         Dashboard.hideLoadingMsg();
                         loadCategories('live');
                         loadCategories('vod');
+                        loadCategories('series');
                     });
                 });
 
@@ -209,11 +234,15 @@
                         config.Username = page.querySelector('#Username').value.trim();
                         config.Password = page.querySelector('#Password').value.trim();
                         config.HideAdultContent = page.querySelector('#HideAdultContent').checked;
+                        config.PrepareInBackground = page.querySelector('#PrepareInBackground').checked;
                         if (lists.live) {
                             config.HiddenLiveCategories = lists.live.filter(function (c) { return c.hidden; }).map(function (c) { return c.id; });
                         }
                         if (lists.vod) {
                             config.HiddenVodCategories = lists.vod.filter(function (c) { return c.hidden; }).map(function (c) { return c.id; });
+                        }
+                        if (lists.series) {
+                            config.HiddenSeriesCategories = lists.series.filter(function (c) { return c.hidden; }).map(function (c) { return c.id; });
                         }
                         ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                             Dashboard.processPluginConfigurationUpdateResult(result);

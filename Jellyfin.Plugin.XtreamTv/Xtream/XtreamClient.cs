@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -42,6 +43,47 @@ public record XtreamLiveStream(string StreamId, string Name, string? Icon, int? 
 /// <param name="TmdbId">The TMDb id, if given.</param>
 /// <param name="IsAdult">Whether the provider marks it as adult.</param>
 public record XtreamVodStream(string StreamId, string Name, string? Poster, string Extension, float? Rating, int? Year, DateTime? Added, string? TmdbId, bool IsAdult);
+
+/// <summary>
+/// A series from the provider.
+/// </summary>
+/// <param name="SeriesId">The series id.</param>
+/// <param name="Name">The name as the provider gives it.</param>
+/// <param name="Cover">The cover URL, if any.</param>
+/// <param name="Plot">The plot, if any.</param>
+/// <param name="Rating">The rating out of 10, if any.</param>
+/// <param name="Year">The first-aired year, if any.</param>
+/// <param name="Updated">When the provider last changed it.</param>
+/// <param name="Genres">The genres.</param>
+/// <param name="TmdbId">The TMDb id, if given.</param>
+/// <param name="IsAdult">Whether the provider marks it as adult.</param>
+public record XtreamSeries(string SeriesId, string Name, string? Cover, string? Plot, float? Rating, int? Year, DateTime? Updated, string[] Genres, string? TmdbId, bool IsAdult);
+
+/// <summary>
+/// One season of a series.
+/// </summary>
+/// <param name="Number">The season number.</param>
+/// <param name="Name">The season name.</param>
+/// <param name="Cover">The season cover, if any.</param>
+/// <param name="Overview">The season overview, if any.</param>
+/// <param name="Episodes">The episodes, in order.</param>
+/// <param name="SeriesName">The series name, if the provider gives it.</param>
+public record XtreamSeason(int Number, string Name, string? Cover, string? Overview, IReadOnlyList<XtreamEpisode> Episodes, string? SeriesName);
+
+/// <summary>
+/// One episode.
+/// </summary>
+/// <param name="Id">The episode stream id.</param>
+/// <param name="Title">The title.</param>
+/// <param name="Season">The season number.</param>
+/// <param name="Number">The episode number, if any.</param>
+/// <param name="Extension">The file extension.</param>
+/// <param name="Image">A still, if any.</param>
+/// <param name="Plot">The plot, if any.</param>
+/// <param name="RunTimeTicks">The running time, if known.</param>
+/// <param name="Rating">The rating, if any.</param>
+/// <param name="Aired">When it first aired, if known.</param>
+public record XtreamEpisode(string Id, string Title, int Season, int? Number, string Extension, string? Image, string? Plot, long? RunTimeTicks, float? Rating, DateTime? Aired);
 
 /// <summary>
 /// Talks to the Xtream player API. Lists are kept for a few minutes so browsing doesn't repeat requests.
@@ -194,6 +236,235 @@ public sealed class XtreamClient
 
             return result;
         });
+    }
+
+    /// <summary>
+    /// Gets the series categories, in the provider's order.
+    /// </summary>
+    /// <param name="connection">The provider connection.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The categories.</returns>
+    public Task<IReadOnlyList<XtreamCategory>> GetSeriesCategoriesAsync(XtreamConnection connection, CancellationToken cancellationToken)
+        => GetCategoriesAsync(connection, "get_series_categories", cancellationToken);
+
+    /// <summary>
+    /// Gets the series in one category.
+    /// </summary>
+    /// <param name="connection">The provider connection.</param>
+    /// <param name="categoryId">The category id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The series, in the provider's order.</returns>
+    public Task<IReadOnlyList<XtreamSeries>> GetSeriesAsync(XtreamConnection connection, string categoryId, CancellationToken cancellationToken)
+    {
+        return GetCachedAsync<IReadOnlyList<XtreamSeries>>(connection, "series:" + categoryId, async () =>
+        {
+            var result = new List<XtreamSeries>();
+            using var doc = await GetJsonAsync(connection.ApiUrl("get_series", "category_id", categoryId), cancellationToken).ConfigureAwait(false);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return result;
+            }
+
+            foreach (var element in doc.RootElement.EnumerateArray())
+            {
+                var seriesId = JsonRead.String(element, "series_id");
+                var name = JsonRead.String(element, "name");
+                if (string.IsNullOrWhiteSpace(seriesId) || string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                float? rating = null;
+                if (float.TryParse(JsonRead.String(element, "rating"), NumberStyles.Float, CultureInfo.InvariantCulture, out var r) && r > 0 && r <= 10)
+                {
+                    rating = r;
+                }
+
+                DateTime? updated = null;
+                if (long.TryParse(JsonRead.String(element, "last_modified"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var modified) && modified > 0)
+                {
+                    updated = DateTimeOffset.FromUnixTimeSeconds(modified).UtcDateTime;
+                }
+
+                int? year = null;
+                var release = JsonRead.String(element, "releaseDate") ?? JsonRead.String(element, "release_date");
+                if (release is { Length: >= 4 } && int.TryParse(release[..4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var y) && y is >= 1900 and <= 2100)
+                {
+                    year = y;
+                }
+
+                var genres = (JsonRead.String(element, "genre") ?? string.Empty)
+                    .Split(new[] { ',', '/', '&' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+                var tmdb = JsonRead.String(element, "tmdb") ?? JsonRead.String(element, "tmdb_id");
+                if (string.IsNullOrWhiteSpace(tmdb) || tmdb == "0")
+                {
+                    tmdb = null;
+                }
+
+                result.Add(new XtreamSeries(
+                    seriesId,
+                    name.Trim(),
+                    CleanUrl(JsonRead.String(element, "cover")),
+                    JsonRead.String(element, "plot")?.Trim(),
+                    rating,
+                    year,
+                    updated,
+                    genres,
+                    tmdb,
+                    JsonRead.Flag(element, "is_adult")));
+            }
+
+            return result;
+        });
+    }
+
+    /// <summary>
+    /// Gets a series' seasons and episodes.
+    /// </summary>
+    /// <param name="connection">The provider connection.</param>
+    /// <param name="seriesId">The series id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The seasons, each with its episodes, in order.</returns>
+    public Task<IReadOnlyList<XtreamSeason>> GetSeriesInfoAsync(XtreamConnection connection, string seriesId, CancellationToken cancellationToken)
+    {
+        return GetCachedAsync<IReadOnlyList<XtreamSeason>>(connection, "series_info:" + seriesId, async () =>
+        {
+            using var doc = await GetJsonAsync(connection.ApiUrl("get_series_info", "series_id", seriesId), cancellationToken).ConfigureAwait(false);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return Array.Empty<XtreamSeason>();
+            }
+
+            string? seriesName = null;
+            if (root.TryGetProperty("info", out var seriesInfo))
+            {
+                var rawName = JsonRead.String(seriesInfo, "name");
+                if (!string.IsNullOrWhiteSpace(rawName))
+                {
+                    seriesName = TitleCleaner.Clean(rawName).Name;
+                }
+            }
+
+            // Season covers and names, if the provider gives them.
+            var seasonInfo = new Dictionary<int, (string? Name, string? Cover, string? Overview)>();
+            if (root.TryGetProperty("seasons", out var seasons) && seasons.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var season in seasons.EnumerateArray())
+                {
+                    var number = JsonRead.Int(season, "season_number");
+                    if (number is not null)
+                    {
+                        seasonInfo[number.Value] = (
+                            JsonRead.String(season, "name"),
+                            CleanUrl(JsonRead.String(season, "cover_big")) ?? CleanUrl(JsonRead.String(season, "cover")),
+                            JsonRead.String(season, "overview"));
+                    }
+                }
+            }
+
+            // Episodes come either as { "1": [...], "2": [...] } or as [[...], [...]].
+            var episodesBySeason = new SortedDictionary<int, List<XtreamEpisode>>();
+            if (root.TryGetProperty("episodes", out var episodes))
+            {
+                IEnumerable<JsonElement> groups = episodes.ValueKind switch
+                {
+                    JsonValueKind.Object => episodes.EnumerateObject().Select(p => p.Value),
+                    JsonValueKind.Array => episodes.EnumerateArray(),
+                    _ => [],
+                };
+
+                foreach (var group in groups)
+                {
+                    if (group.ValueKind != JsonValueKind.Array)
+                    {
+                        continue;
+                    }
+
+                    foreach (var episode in group.EnumerateArray())
+                    {
+                        var parsed = ParseEpisode(episode);
+                        if (parsed is null)
+                        {
+                            continue;
+                        }
+
+                        if (!episodesBySeason.TryGetValue(parsed.Season, out var list))
+                        {
+                            list = [];
+                            episodesBySeason[parsed.Season] = list;
+                        }
+
+                        list.Add(parsed);
+                    }
+                }
+            }
+
+            var result = new List<XtreamSeason>();
+            foreach (var (number, list) in episodesBySeason)
+            {
+                seasonInfo.TryGetValue(number, out var info);
+                result.Add(new XtreamSeason(
+                    number,
+                    string.IsNullOrWhiteSpace(info.Name) ? "Season " + number.ToString(CultureInfo.InvariantCulture) : info.Name.Trim(),
+                    info.Cover,
+                    info.Overview,
+                    list.OrderBy(e => e.Number ?? int.MaxValue).ToList(),
+                    seriesName));
+            }
+
+            return result;
+        });
+    }
+
+    private static XtreamEpisode? ParseEpisode(JsonElement episode)
+    {
+        var id = JsonRead.String(episode, "id");
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return null;
+        }
+
+        var extension = JsonRead.String(episode, "container_extension");
+        if (string.IsNullOrWhiteSpace(extension) || extension.Length > 5)
+        {
+            extension = "mp4";
+        }
+
+        episode.TryGetProperty("info", out var info);
+        var season = JsonRead.Int(episode, "season") ?? JsonRead.Int(info, "season") ?? 1;
+
+        long? runTimeTicks = null;
+        if (JsonRead.Int(info, "duration_secs") is int seconds && seconds > 0)
+        {
+            runTimeTicks = TimeSpan.FromSeconds(seconds).Ticks;
+        }
+
+        float? rating = null;
+        if (float.TryParse(JsonRead.String(info, "rating"), NumberStyles.Float, CultureInfo.InvariantCulture, out var r) && r > 0 && r <= 10)
+        {
+            rating = r;
+        }
+
+        DateTime? aired = null;
+        var release = JsonRead.String(info, "releasedate") ?? JsonRead.String(info, "air_date");
+        if (DateTime.TryParse(release, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var date))
+        {
+            aired = date;
+        }
+
+        return new XtreamEpisode(
+            id,
+            JsonRead.String(episode, "title")?.Trim() ?? "Episode",
+            season,
+            JsonRead.Int(episode, "episode_num"),
+            extension.Trim().ToLowerInvariant(),
+            CleanUrl(JsonRead.String(info, "movie_image")),
+            JsonRead.String(info, "plot")?.Trim(),
+            runTimeTicks,
+            rating,
+            aired);
     }
 
     private static string? CleanUrl(string? url)

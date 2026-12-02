@@ -43,7 +43,7 @@ public class XtreamTvController : ControllerBase
     /// <summary>
     /// Lists the provider's categories for the settings page, with whether each is currently switched off.
     /// </summary>
-    /// <param name="kind">"live" or "vod".</param>
+    /// <param name="kind">"live", "vod" or "series".</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The categories.</returns>
     [HttpGet("Categories")]
@@ -56,14 +56,27 @@ public class XtreamTvController : ControllerBase
             return new List<CategoryChoice>();
         }
 
-        var isVod = string.Equals(kind, "vod", StringComparison.OrdinalIgnoreCase);
         try
         {
-            var categories = isVod
-                ? await _xtreamClient.GetVodCategoriesAsync(connection, cancellationToken).ConfigureAwait(false)
-                : await _xtreamClient.GetLiveCategoriesAsync(connection, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<XtreamCategory> categories;
+            string[]? hiddenIds;
+            switch (kind?.ToLowerInvariant())
+            {
+                case "vod":
+                    categories = await _xtreamClient.GetVodCategoriesAsync(connection, cancellationToken).ConfigureAwait(false);
+                    hiddenIds = config?.HiddenVodCategories;
+                    break;
+                case "series":
+                    categories = await _xtreamClient.GetSeriesCategoriesAsync(connection, cancellationToken).ConfigureAwait(false);
+                    hiddenIds = config?.HiddenSeriesCategories;
+                    break;
+                default:
+                    categories = await _xtreamClient.GetLiveCategoriesAsync(connection, cancellationToken).ConfigureAwait(false);
+                    hiddenIds = config?.HiddenLiveCategories;
+                    break;
+            }
 
-            var hidden = new HashSet<string>((isVod ? config?.HiddenVodCategories : config?.HiddenLiveCategories) ?? [], StringComparer.Ordinal);
+            var hidden = new HashSet<string>(hiddenIds ?? [], StringComparer.Ordinal);
             return categories
                 .Select(c => new CategoryChoice(c.Id, c.Name, hidden.Contains(c.Id), AdultFilter.IsAdultName(c.Name)))
                 .ToList();

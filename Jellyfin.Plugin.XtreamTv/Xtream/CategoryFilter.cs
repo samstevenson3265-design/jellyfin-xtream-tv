@@ -17,6 +17,9 @@ public enum CategoryKind
 
     /// <summary>Films.</summary>
     Vod,
+
+    /// <summary>Series.</summary>
+    Series,
 }
 
 /// <summary>
@@ -41,7 +44,12 @@ public sealed class CategoryFilter
     /// <returns>The filter.</returns>
     public static CategoryFilter For(PluginConfiguration? config, CategoryKind kind)
     {
-        var hidden = kind == CategoryKind.Live ? config?.HiddenLiveCategories : config?.HiddenVodCategories;
+        var hidden = kind switch
+        {
+            CategoryKind.Live => config?.HiddenLiveCategories,
+            CategoryKind.Vod => config?.HiddenVodCategories,
+            _ => config?.HiddenSeriesCategories,
+        };
         return new CategoryFilter(hidden ?? [], config?.HideAdultContent ?? true);
     }
 
