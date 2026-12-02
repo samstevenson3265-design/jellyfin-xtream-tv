@@ -1,1 +1,3 @@
-Live TV: your provider's categories appear as folders under "Xtream Live TV" in Jellyfin. Channels load only when you open a category, and play from there. Adds a "Hide adult content" setting (on by default).
+Fix: "Xtream Live TV" now appears under My Media. Version 0.2.0.0 forgot to register it with Jellyfin.
+
+Live TV: your provider's categories appear as folders. Channels load only when you open a category, and play from there. "Hide adult content" setting is on by default.
