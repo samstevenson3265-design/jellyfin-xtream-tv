@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "0.4.0.0",
+        "changelog": "New \"Xtream Films\" section, kept separate from your own Movies library: film categories with posters, ratings and years, tidied titles, and big categories split into \"Recently added\" and A\u2013Z so they open quickly. Films play directly on the TV without conversion where it supports the format, with seeking.\n\nCategory filter: the settings page now lists every live TV and film category with tick boxes, a search box and \"tick/untick all shown\" buttons. Untick what you don't watch and press Save.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/samstevenson3265-design/jellyfin-xtream-tv/releases/download/v0.4.0.0/xtream-tv_0.4.0.0.zip",
+        "checksum": "d1b3ccc257236b699225ce5e0fbc5825",
+        "timestamp": "2026-12-02T13:21:27Z"
+      },
+      {
         "version": "0.3.0.0",
         "changelog": "Live channels now play like an IPTV app: the first time a channel plays, the add-on checks its format (about a second) and remembers it. From then on Jellyfin relays the stream to your TV untouched, with no conversion, so the TV plays it natively. If a stream can't be checked, it falls back to conversion with a short (2 second) analysis instead of up to 200 seconds.",
         "targetAbi": "12.4.0.0",
