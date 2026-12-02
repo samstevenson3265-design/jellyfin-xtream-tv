@@ -1,9 +1,5 @@
-New "Xtream Series" section, separate from your own Shows library: categories, then series (with cover, plot, rating, genres), then seasons, then episodes. Episodes play directly on the TV where it supports the format.
+Live TV sound in sync: live channels are now repackaged by Jellyfin with clean timing instead of being sent raw to the TV, which on LG TVs could leave the sound a second or more behind. Same video and audio quality; starts about two seconds later. A new "Fastest live TV start" setting switches back to direct play.
 
-Faster big categories: folders are now capped at about 80 items. Big categories split into "Recently added" plus A–Z, and busy letters split into ranges (e.g. "Sab – Sch").
+No more needless re-encoding: provider streams rarely state their bitrate, which made Jellyfin re-encode them in software whenever it couldn't play them directly. The add-on now fills in an estimate, so Jellyfin passes the video through untouched. Interlaced channels (common on UK HD) are no longer re-encoded either; the TV deinterlaces them itself.
 
-Background preparation: your ticked categories are loaded in the background (at start-up, every 6 hours and after you save the settings) so they open instantly. You can switch it off in the settings.
-
-Subtitles now stay off unless you choose them (or the film has forced subtitles). Before, subtitles flagged "default" made Jellyfin convert the whole film.
-
-The settings page has a Series category filter too.
+Tidier episode titles: "Show (2011) - S01E01 - Pilot" now shows as "Pilot".

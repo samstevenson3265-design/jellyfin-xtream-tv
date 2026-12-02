@@ -94,6 +94,13 @@
                             </label>
                             <div class="fieldDescription checkboxFieldDescription">Jellyfin takes a moment per item the first time a folder opens. With this on, your ticked categories are loaded in the background (at start-up, every 6 hours and after you save), so they open instantly. Works best once you've unticked what you don't watch.</div>
                         </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="LiveDirectPlay" name="LiveDirectPlay" type="checkbox" is="emby-checkbox" />
+                                <span>Fastest live TV start (direct play)</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Sends live channels straight to the TV's own player. Starts a second or two sooner, but on some TVs (LG included) the sound can lag behind the picture. Leave this off to have Jellyfin repackage live streams with clean timing (same quality, sound in sync). Films and series always play directly when the TV supports them.</div>
+                        </div>
                     </div>
 
                     <div style="margin-top: 2em;">
@@ -219,6 +226,7 @@
                         page.querySelector('#Password').value = config.Password || '';
                         page.querySelector('#HideAdultContent').checked = config.HideAdultContent !== false;
                         page.querySelector('#PrepareInBackground').checked = config.PrepareInBackground !== false;
+                        page.querySelector('#LiveDirectPlay').checked = config.LiveDirectPlay === true;
                         Dashboard.hideLoadingMsg();
                         loadCategories('live');
                         loadCategories('vod');
@@ -235,6 +243,7 @@
                         config.Password = page.querySelector('#Password').value.trim();
                         config.HideAdultContent = page.querySelector('#HideAdultContent').checked;
                         config.PrepareInBackground = page.querySelector('#PrepareInBackground').checked;
+                        config.LiveDirectPlay = page.querySelector('#LiveDirectPlay').checked;
                         if (lists.live) {
                             config.HiddenLiveCategories = lists.live.filter(function (c) { return c.hidden; }).map(function (c) { return c.id; });
                         }

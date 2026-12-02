@@ -27,7 +27,8 @@ public class XtreamSeriesChannel : IChannel, IRequiresMediaInfoCallback, IDisabl
     private const string CategoryPrefix = "sercat_";
     private const string SeriesPrefix = "ser_";
     private const string SeasonPrefix = "sea_";
-    private const string EpisodePrefix = "ep_";
+    private const string EpisodePrefix = "epi_";
+    private const string OldEpisodePrefix = "ep_";
 
     private readonly XtreamClient _client;
     private readonly StreamSourceBuilder _sourceBuilder;
@@ -59,7 +60,7 @@ public class XtreamSeriesChannel : IChannel, IRequiresMediaInfoCallback, IDisabl
         {
             var config = Plugin.Instance?.Configuration;
             var connection = XtreamConnection.FromConfiguration(config);
-            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Series).Version() + "|v1";
+            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Series).Version() + "|v2";
         }
     }
 
@@ -153,7 +154,7 @@ public class XtreamSeriesChannel : IChannel, IRequiresMediaInfoCallback, IDisabl
             return Result(season.Episodes.Select(e => new ChannelItemInfo
             {
                 Id = EpisodePrefix + e.Id + "." + e.Extension,
-                Name = e.Title,
+                Name = TitleCleaner.CleanEpisodeTitle(e.Title, e.Number),
                 ImageUrl = e.Image,
                 Overview = e.Plot,
                 IndexNumber = e.Number,
@@ -176,13 +177,26 @@ public class XtreamSeriesChannel : IChannel, IRequiresMediaInfoCallback, IDisabl
     public async Task<IEnumerable<MediaSourceInfo>> GetChannelItemMediaInfo(string id, CancellationToken cancellationToken)
     {
         var connection = XtreamConnection.FromConfiguration(Plugin.Instance?.Configuration);
-        if (connection is null || !id.StartsWith(EpisodePrefix, StringComparison.Ordinal))
+        if (connection is null)
         {
             return [];
         }
 
-        // Ids look like "ep_12345.mkv".
-        var rest = id[EpisodePrefix.Length..];
+        // Ids look like "epi_12345.mkv" ("ep_" in version 0.5.0).
+        string rest;
+        if (id.StartsWith(EpisodePrefix, StringComparison.Ordinal))
+        {
+            rest = id[EpisodePrefix.Length..];
+        }
+        else if (id.StartsWith(OldEpisodePrefix, StringComparison.Ordinal))
+        {
+            rest = id[OldEpisodePrefix.Length..];
+        }
+        else
+        {
+            return [];
+        }
+
         var dot = rest.LastIndexOf('.');
         var episodeId = dot > 0 ? rest[..dot] : rest;
         var extension = dot > 0 ? rest[(dot + 1)..] : "mp4";

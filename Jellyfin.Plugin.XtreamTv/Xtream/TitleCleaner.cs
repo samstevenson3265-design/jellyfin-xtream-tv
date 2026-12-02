@@ -78,6 +78,32 @@ public static partial class TitleCleaner
         return "#";
     }
 
+    /// <summary>
+    /// Tidies an episode title like "Show (2011) - S01E01 - Pilot" into "Pilot".
+    /// </summary>
+    /// <param name="raw">The provider's episode title.</param>
+    /// <param name="episodeNumber">The episode number, for a fallback title.</param>
+    /// <returns>The clean title.</returns>
+    public static string CleanEpisodeTitle(string raw, int? episodeNumber)
+    {
+        var match = EpisodeCode().Match(raw);
+        if (match.Success)
+        {
+            var after = raw[(match.Index + match.Length)..].Trim(' ', '-', '–', ':', '|', '.');
+            if (after.Length > 0)
+            {
+                return after;
+            }
+
+            return episodeNumber is int n ? "Episode " + n.ToString(CultureInfo.InvariantCulture) : raw.Trim();
+        }
+
+        return raw.Trim();
+    }
+
+    [GeneratedRegex(@"\bS\d{1,3}\s*E\d{1,4}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex EpisodeCode();
+
     [GeneratedRegex(@"^\s*(\[[^\]]{1,10}\]|\|[^|]{1,10}\||(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,4}(-[A-Z]{2,4})?\s*[-:|]\s+)")]
     private static partial Regex LeadingTag();
 

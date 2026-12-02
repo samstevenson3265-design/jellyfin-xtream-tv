@@ -49,4 +49,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// so they open instantly.
     /// </summary>
     public bool PrepareInBackground { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether live channels are sent straight to the TV (fastest start)
+    /// rather than repackaged by Jellyfin (keeps sound in sync on TVs that drift).
+    /// </summary>
+    public bool LiveDirectPlay { get; set; }
 }

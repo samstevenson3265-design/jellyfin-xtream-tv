@@ -29,6 +29,7 @@ public sealed class StreamSourceBuilder
 {
     private const int ProbeAnalyzeMs = 1500;
     private const int FallbackAnalyzeMs = 2000;
+    private const int RepackageAnalyzeMs = 1500;
     private static readonly TimeSpan _probeTimeout = TimeSpan.FromSeconds(10);
 
     private readonly IMediaEncoder _mediaEncoder;
@@ -76,6 +77,25 @@ public sealed class StreamSourceBuilder
         }
 
         ApplyFormat(source, format, container);
+
+        if (isLive && !(Plugin.Instance?.Configuration.LiveDirectPlay ?? false))
+        {
+            // Some TVs (LG among them) let the sound drift behind the picture when they play a raw
+            // provider stream themselves. Turning off direct play makes Jellyfin repackage the stream:
+            // same video and audio, no quality loss, but with clean timing the TV keeps in sync.
+            // It starts a second or two later.
+            source.SupportsDirectPlay = false;
+            source.AnalyzeDurationMs = RepackageAnalyzeMs;
+
+            // Jellyfin won't pass interlaced video through untouched (it wants to deinterlace it, which
+            // means re-encoding). The TV deinterlaces perfectly well itself, as it does in direct play,
+            // so report the picture as progressive for repackaging. This copy of the list is only used
+            // for this playback; the remembered format keeps the real value.
+            source.MediaStreams = source.MediaStreams
+                .Select(m => m.Type == MediaStreamType.Video && m.IsInterlaced ? CloneAsProgressive(m) : m)
+                .ToList();
+        }
+
         return source;
     }
 
@@ -119,6 +139,17 @@ public sealed class StreamSourceBuilder
             }
         }
 
+        // Jellyfin only passes video through untouched ("stream copy") when it knows the video bitrate.
+        // Provider streams rarely state it, so without an estimate Jellyfin re-encodes everything in
+        // software. Fill in a sensible figure from the overall bitrate or the picture size.
+        foreach (var stream in format.MediaStreams)
+        {
+            if (stream.Type == MediaStreamType.Video && (stream.BitRate is null or <= 0))
+            {
+                stream.BitRate = format.Bitrate is > 0 ? format.Bitrate : EstimateVideoBitrate(stream.Height);
+            }
+        }
+
         source.MediaStreams = format.MediaStreams;
         source.Bitrate = format.Bitrate;
         if (!source.IsInfiniteStream)
@@ -138,6 +169,25 @@ public sealed class StreamSourceBuilder
 
         var audio = format.MediaStreams.FirstOrDefault(s => s.Type == MediaStreamType.Audio);
         source.DefaultAudioStreamIndex = audio?.Index;
+    }
+
+    private static int EstimateVideoBitrate(int? height)
+    {
+        return height switch
+        {
+            > 1080 => 25_000_000,
+            > 720 => 10_000_000,
+            > 576 => 6_000_000,
+            _ => 3_000_000,
+        };
+    }
+
+    private static MediaStream CloneAsProgressive(MediaStream original)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(original);
+        var copy = System.Text.Json.JsonSerializer.Deserialize<MediaStream>(json) ?? original;
+        copy.IsInterlaced = false;
+        return copy;
     }
 
     private async Task<StreamFormat?> ProbeAsync(string cacheKey, MediaSourceInfo source, bool isLive, CancellationToken cancellationToken)
