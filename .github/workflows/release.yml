@@ -1,12 +1,11 @@
 name: Release
 
-# Runs when a version tag such as v0.1.0.0 is pushed.
-# Builds the plugin, attaches the zip to a GitHub release, and adds the
-# version to manifest.json so Jellyfin can install or update it.
+# Run by hand from the Actions tab: Actions → Release → Run workflow.
+# Builds the plugin at the version in the .csproj, attaches the zip to a
+# GitHub release, and adds the version to manifest.json so Jellyfin can
+# install or update it. Release notes come from release-notes.txt.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,24 +19,29 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the tagged code
+      - name: Check out main
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: main
 
       - name: Install .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Work out version and changelog
+      - name: Read version
         id: info
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$PROJECT" | head -1)
+          if [ -z "$VERSION" ]; then echo "No <Version> in $PROJECT"; exit 1; fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::Version $VERSION has already been released. Bump <Version> in the .csproj first."
+            exit 1
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents)' > changelog.txt
-          if [ ! -s changelog.txt ]; then echo "Version $VERSION" > changelog.txt; fi
-          cat changelog.txt
+          echo "Releasing $VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Build
         run: |
@@ -60,23 +64,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "${{ steps.pkg.outputs.zip }}" \
-            --title "Xtream TV ${{ steps.info.outputs.version }}" \
-            --notes-file changelog.txt
+          V="${{ steps.info.outputs.version }}"
+          gh release create "v$V" "${{ steps.pkg.outputs.zip }}" \
+            --target main \
+            --title "Xtream TV $V" \
+            --notes-file release-notes.txt
 
       - name: Add version to manifest.json
         run: |
-          cp changelog.txt /tmp/changelog.txt
-          git fetch origin main
-          git checkout -B main origin/main
+          V="${{ steps.info.outputs.version }}"
           python3 .github/scripts/update_manifest.py \
-            --version "${{ steps.info.outputs.version }}" \
+            --version "$V" \
             --target-abi "$TARGET_ABI" \
-            --source-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${{ steps.pkg.outputs.zip }}" \
+            --source-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${V}/${{ steps.pkg.outputs.zip }}" \
             --checksum "${{ steps.pkg.outputs.md5 }}" \
-            --changelog-file /tmp/changelog.txt
+            --changelog-file release-notes.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json
-          git commit -m "Add ${{ steps.info.outputs.version }} to manifest"
+          git commit -m "Add $V to manifest"
           git push origin main

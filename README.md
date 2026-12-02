@@ -21,4 +21,7 @@ A Jellyfin 12.4+ plugin that brings an Xtream Codes IPTV provider into Jellyfin 
 
 ## Releasing
 
-Push a tag like `v0.2.0.0`. GitHub Actions builds the plugin, attaches the zip to a GitHub release and adds the version to `manifest.json`.
+1. Set the new `<Version>` in `Jellyfin.Plugin.XtreamTv/Jellyfin.Plugin.XtreamTv.csproj` and write the notes in `release-notes.txt`.
+2. On GitHub, go to **Actions → Release → Run workflow**.
+
+GitHub Actions builds the plugin, attaches the zip to a GitHub release and adds the version to `manifest.json`.
