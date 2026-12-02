@@ -1,1 +1,3 @@
-Live channels now play like an IPTV app: the first time a channel plays, the add-on checks its format (about a second) and remembers it. From then on Jellyfin relays the stream to your TV untouched, with no conversion, so the TV plays it natively. If a stream can't be checked, it falls back to conversion with a short (2 second) analysis instead of up to 200 seconds.
+New "Xtream Films" section, kept separate from your own Movies library: film categories with posters, ratings and years, tidied titles, and big categories split into "Recently added" and A–Z so they open quickly. Films play directly on the TV without conversion where it supports the format, with seeking.
+
+Category filter: the settings page now lists every live TV and film category with tick boxes, a search box and "tick/untick all shown" buttons. Untick what you don't watch and press Save.

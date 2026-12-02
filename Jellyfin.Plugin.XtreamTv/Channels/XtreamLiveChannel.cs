@@ -10,7 +10,6 @@ using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Channels;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
-using MediaBrowser.Model.MediaInfo;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.XtreamTv.Channels;
@@ -51,10 +50,10 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
     {
         get
         {
-            // Changing provider, account or the adult filter makes Jellyfin drop its cached folders.
+            // Changing provider, account or the category choices makes Jellyfin drop its cached folders.
             var config = Plugin.Instance?.Configuration;
             var connection = XtreamConnection.FromConfiguration(config);
-            return (connection?.CacheKey() ?? "none") + "|adult:" + (config?.HideAdultContent ?? true) + "|v3";
+            return (connection?.CacheKey() ?? "none") + "|" + CategoryFilter.For(config, CategoryKind.Live).Version() + "|v4";
         }
     }
 
@@ -83,23 +82,24 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
     /// <inheritdoc />
     public async Task<ChannelItemResult> GetChannelItems(InternalChannelItemQuery query, CancellationToken cancellationToken)
     {
-        var connection = XtreamConnection.FromConfiguration(Plugin.Instance?.Configuration);
+        var config = Plugin.Instance?.Configuration;
+        var connection = XtreamConnection.FromConfiguration(config);
         if (connection is null)
         {
             return new ChannelItemResult();
         }
 
-        var hideAdult = Plugin.Instance?.Configuration.HideAdultContent ?? true;
+        var filter = CategoryFilter.For(config, CategoryKind.Live);
 
         if (string.IsNullOrEmpty(query.FolderId))
         {
-            return await GetCategoriesAsync(connection, hideAdult, cancellationToken).ConfigureAwait(false);
+            return await GetCategoriesAsync(connection, filter, cancellationToken).ConfigureAwait(false);
         }
 
         if (query.FolderId.StartsWith(CategoryPrefix, StringComparison.Ordinal))
         {
             var categoryId = query.FolderId[CategoryPrefix.Length..];
-            return await GetStreamsAsync(connection, categoryId, hideAdult, cancellationToken).ConfigureAwait(false);
+            return await GetStreamsAsync(connection, categoryId, filter, cancellationToken).ConfigureAwait(false);
         }
 
         return new ChannelItemResult();
@@ -139,12 +139,12 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
         return [];
     }
 
-    private async Task<ChannelItemResult> GetCategoriesAsync(XtreamConnection connection, bool hideAdult, CancellationToken cancellationToken)
+    private async Task<ChannelItemResult> GetCategoriesAsync(XtreamConnection connection, CategoryFilter filter, CancellationToken cancellationToken)
     {
         var categories = await _client.GetLiveCategoriesAsync(connection, cancellationToken).ConfigureAwait(false);
 
         var items = categories
-            .Where(c => !hideAdult || !AdultFilter.IsAdultName(c.Name))
+            .Where(filter.Shows)
             .Select(c => new ChannelItemInfo
             {
                 Id = CategoryPrefix + c.Id,
@@ -154,16 +154,16 @@ public class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, IDisableM
             })
             .ToList();
 
-        _logger.LogInformation("Xtream TV: listed {Count} live categories", items.Count);
+        _logger.LogInformation("Xtream TV: listed {Count} of {Total} live categories", items.Count, categories.Count);
         return new ChannelItemResult { Items = items, TotalRecordCount = items.Count };
     }
 
-    private async Task<ChannelItemResult> GetStreamsAsync(XtreamConnection connection, string categoryId, bool hideAdult, CancellationToken cancellationToken)
+    private async Task<ChannelItemResult> GetStreamsAsync(XtreamConnection connection, string categoryId, CategoryFilter filter, CancellationToken cancellationToken)
     {
         var streams = await _client.GetLiveStreamsAsync(connection, categoryId, cancellationToken).ConfigureAwait(false);
 
         var items = streams
-            .Where(s => !hideAdult || (!s.IsAdult && !AdultFilter.IsAdultName(s.Name)))
+            .Where(s => filter.ShowsItem(s.Name, s.IsAdult))
             .OrderBy(s => s.Number ?? int.MaxValue)
             .Select(s => new ChannelItemInfo
             {

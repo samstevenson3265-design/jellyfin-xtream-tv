@@ -104,6 +104,24 @@ public sealed class XtreamConnection
     }
 
     /// <summary>
+    /// Builds the URL of a film.
+    /// </summary>
+    /// <param name="streamId">The Xtream stream id.</param>
+    /// <param name="extension">The file extension, e.g. "mkv".</param>
+    /// <returns>The film URL.</returns>
+    public string VodStreamUrl(string streamId, string extension)
+    {
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            "{0}/movie/{1}/{2}/{3}.{4}",
+            BaseUrl,
+            Uri.EscapeDataString(Username),
+            Uri.EscapeDataString(Password),
+            Uri.EscapeDataString(streamId),
+            Uri.EscapeDataString(extension));
+    }
+
+    /// <summary>
     /// Gets a short key that changes when the provider or account changes.
     /// </summary>
     /// <returns>The key.</returns>

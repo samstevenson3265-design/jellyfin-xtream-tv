@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -22,17 +24,54 @@ namespace Jellyfin.Plugin.XtreamTv.Api;
 public class XtreamTvController : ControllerBase
 {
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly XtreamClient _xtreamClient;
     private readonly ILogger<XtreamTvController> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="XtreamTvController"/> class.
     /// </summary>
     /// <param name="httpClientFactory">HTTP client factory.</param>
+    /// <param name="xtreamClient">The Xtream API client.</param>
     /// <param name="logger">Logger.</param>
-    public XtreamTvController(IHttpClientFactory httpClientFactory, ILogger<XtreamTvController> logger)
+    public XtreamTvController(IHttpClientFactory httpClientFactory, XtreamClient xtreamClient, ILogger<XtreamTvController> logger)
     {
         _httpClientFactory = httpClientFactory;
+        _xtreamClient = xtreamClient;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Lists the provider's categories for the settings page, with whether each is currently switched off.
+    /// </summary>
+    /// <param name="kind">"live" or "vod".</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The categories.</returns>
+    [HttpGet("Categories")]
+    public async Task<ActionResult<List<CategoryChoice>>> GetCategories([FromQuery] string kind, CancellationToken cancellationToken)
+    {
+        var config = Plugin.Instance?.Configuration;
+        var connection = XtreamConnection.FromConfiguration(config);
+        if (connection is null)
+        {
+            return new List<CategoryChoice>();
+        }
+
+        var isVod = string.Equals(kind, "vod", StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            var categories = isVod
+                ? await _xtreamClient.GetVodCategoriesAsync(connection, cancellationToken).ConfigureAwait(false)
+                : await _xtreamClient.GetLiveCategoriesAsync(connection, cancellationToken).ConfigureAwait(false);
+
+            var hidden = new HashSet<string>((isVod ? config?.HiddenVodCategories : config?.HiddenLiveCategories) ?? [], StringComparer.Ordinal);
+            return categories
+                .Select(c => new CategoryChoice(c.Id, c.Name, hidden.Contains(c.Id), AdultFilter.IsAdultName(c.Name)))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        {
+            return StatusCode(502, "Couldn't load categories from the provider.");
+        }
     }
 
     /// <summary>
@@ -110,3 +149,12 @@ public class XtreamTvController : ControllerBase
 /// <param name="Success">Whether the login worked.</param>
 /// <param name="Message">A message for the settings page.</param>
 public record ConnectionTestResult(bool Success, string Message);
+
+/// <summary>
+/// A category as shown on the settings page.
+/// </summary>
+/// <param name="Id">The category id.</param>
+/// <param name="Name">The category name.</param>
+/// <param name="Hidden">Whether the user has switched it off.</param>
+/// <param name="LooksAdult">Whether the adult filter hides it anyway.</param>
+public record CategoryChoice(string Id, string Name, bool Hidden, bool LooksAdult);

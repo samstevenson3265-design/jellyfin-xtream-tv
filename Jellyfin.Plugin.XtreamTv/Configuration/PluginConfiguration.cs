@@ -26,4 +26,16 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets a value indicating whether adult categories and channels are hidden.
     /// </summary>
     public bool HideAdultContent { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the ids of live TV categories the user has switched off.
+    /// </summary>
+#pragma warning disable CA1819 // Arrays keep the XML settings file simple.
+    public string[] HiddenLiveCategories { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the ids of film categories the user has switched off.
+    /// </summary>
+    public string[] HiddenVodCategories { get; set; } = [];
+#pragma warning restore CA1819
 }
