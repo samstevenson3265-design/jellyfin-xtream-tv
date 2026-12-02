@@ -1,0 +1,9 @@
+bin/
+obj/
+out/
+pkg/
+*.zip
+.DS_Store
+.vs/
+.vscode/
+.idea/

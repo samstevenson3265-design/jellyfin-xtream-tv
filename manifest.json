@@ -1,0 +1,12 @@
+[
+  {
+    "guid": "26062f56-bb61-4652-9205-cf24eb04dc1b",
+    "name": "Xtream TV",
+    "description": "Fast, IPTV-app-style Live TV, films and series from an Xtream Codes provider. Loads categories on demand instead of importing the whole playlist.",
+    "overview": "IPTV-app-style Xtream browsing for Jellyfin",
+    "owner": "samstevenson3265-design",
+    "category": "Live TV",
+    "imageUrl": "",
+    "versions": []
+  }
+]

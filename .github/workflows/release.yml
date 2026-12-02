@@ -1,0 +1,82 @@
+name: Release
+
+# Runs when a version tag such as v0.1.0.0 is pushed.
+# Builds the plugin, attaches the zip to a GitHub release, and adds the
+# version to manifest.json so Jellyfin can install or update it.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  TARGET_ABI: '12.4.0.0'
+  PROJECT: Jellyfin.Plugin.XtreamTv/Jellyfin.Plugin.XtreamTv.csproj
+  DLL: Jellyfin.Plugin.XtreamTv.dll
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tagged code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Work out version and changelog
+        id: info
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents)' > changelog.txt
+          if [ ! -s changelog.txt ]; then echo "Version $VERSION" > changelog.txt; fi
+          cat changelog.txt
+
+      - name: Build
+        run: |
+          V="${{ steps.info.outputs.version }}"
+          dotnet publish "$PROJECT" -c Release -o out \
+            -p:Version="$V" -p:AssemblyVersion="$V" -p:FileVersion="$V"
+
+      - name: Package
+        id: pkg
+        run: |
+          V="${{ steps.info.outputs.version }}"
+          ZIP="xtream-tv_${V}.zip"
+          mkdir pkg
+          cp "out/$DLL" pkg/
+          (cd pkg && zip -X "../$ZIP" ./*)
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "md5=$(md5sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.pkg.outputs.zip }}" \
+            --title "Xtream TV ${{ steps.info.outputs.version }}" \
+            --notes-file changelog.txt
+
+      - name: Add version to manifest.json
+        run: |
+          cp changelog.txt /tmp/changelog.txt
+          git fetch origin main
+          git checkout -B main origin/main
+          python3 .github/scripts/update_manifest.py \
+            --version "${{ steps.info.outputs.version }}" \
+            --target-abi "$TARGET_ABI" \
+            --source-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${{ steps.pkg.outputs.zip }}" \
+            --checksum "${{ steps.pkg.outputs.md5 }}" \
+            --changelog-file /tmp/changelog.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Add ${{ steps.info.outputs.version }} to manifest"
+          git push origin main

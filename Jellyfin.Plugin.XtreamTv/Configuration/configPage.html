@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Xtream TV</title>
+</head>
+<body>
+    <div id="XtreamTvConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button">
+        <div data-role="content">
+            <div class="content-primary">
+                <h2>Xtream TV</h2>
+                <p>Enter the Xtream login your IPTV provider gave you, press <b>Save</b>, then <b>Test connection</b>.</p>
+                <form id="XtreamTvConfigForm">
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="BaseUrl">Server address</label>
+                        <input id="BaseUrl" name="BaseUrl" type="text" is="emby-input" placeholder="http://example.com:8080" />
+                        <div class="fieldDescription">Include the port if your provider gave one.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="Username">Username</label>
+                        <input id="Username" name="Username" type="text" is="emby-input" autocomplete="off" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="Password">Password</label>
+                        <input id="Password" name="Password" type="password" is="emby-input" autocomplete="off" />
+                    </div>
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                        <button is="emby-button" type="button" id="XtreamTvTestButton" class="raised block emby-button">
+                            <span>Test connection</span>
+                        </button>
+                    </div>
+                    <p id="XtreamTvTestResult" style="margin-top: 1em;"></p>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            var XtreamTvConfig = {
+                pluginUniqueId: '26062f56-bb61-4652-9205-cf24eb04dc1b'
+            };
+
+            document.querySelector('#XtreamTvConfigPage')
+                .addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(XtreamTvConfig.pluginUniqueId).then(function (config) {
+                        document.querySelector('#BaseUrl').value = config.BaseUrl || '';
+                        document.querySelector('#Username').value = config.Username || '';
+                        document.querySelector('#Password').value = config.Password || '';
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+            document.querySelector('#XtreamTvConfigForm')
+                .addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(XtreamTvConfig.pluginUniqueId).then(function (config) {
+                        config.BaseUrl = document.querySelector('#BaseUrl').value.trim();
+                        config.Username = document.querySelector('#Username').value.trim();
+                        config.Password = document.querySelector('#Password').value.trim();
+                        ApiClient.updatePluginConfiguration(XtreamTvConfig.pluginUniqueId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+                    return false;
+                });
+
+            document.querySelector('#XtreamTvTestButton')
+                .addEventListener('click', function () {
+                    var output = document.querySelector('#XtreamTvTestResult');
+                    output.textContent = 'Testing…';
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('XtreamTv/TestConnection'),
+                        dataType: 'json'
+                    }).then(function (result) {
+                        var ok = result.Success !== undefined ? result.Success : result.success;
+                        var msg = result.Message !== undefined ? result.Message : result.message;
+                        output.textContent = (ok ? '✅ ' : '❌ ') + msg;
+                    }, function () {
+                        output.textContent = '❌ The test request failed. Check the Jellyfin log.';
+                    });
+                });
+        </script>
+    </div>
+</body>
+</html>
