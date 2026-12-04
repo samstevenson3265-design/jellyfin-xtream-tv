@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -26,13 +28,19 @@ public sealed partial class GuideFileBuilder
     /// </summary>
     public const string ChannelIdPrefix = "xtreamtv_";
 
-    private const int ParallelFetches = 4;
+    // The provider refuses bursts of guide requests (HTTP 429), so ask gently: two at a time, with a
+    // short pause after each, and wait and retry when it says "too many".
+    private const int ParallelFetches = 2;
+    private const int MaxAttempts = 5;
+    private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan _firstRetryDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan _maxAge = TimeSpan.FromHours(4);
 
     private readonly XtreamClient _client;
     private readonly LineupBuilder _lineupBuilder;
     private readonly ILogger<GuideFileBuilder> _logger;
     private readonly SemaphoreSlim _buildLock = new(1, 1);
+    private readonly ConcurrentDictionary<string, IReadOnlyList<XtreamListing>> _lastGood = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _path;
 
     /// <summary>
@@ -106,11 +114,24 @@ public sealed partial class GuideFileBuilder
                     await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
                     try
                     {
-                        listings[source.Key] = await _client.GetGuideListingsAsync(connection, source.Value, cancellationToken).ConfigureAwait(false);
+                        var result = await FetchAsync(connection, source.Value, cancellationToken).ConfigureAwait(false);
+                        listings[source.Key] = result;
+                        if (result.Count > 0)
+                        {
+                            _lastGood[source.Key] = result;
+                        }
+
+                        await Task.Delay(_pause, cancellationToken).ConfigureAwait(false);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                     {
+                        // Keep what we had for this channel rather than leave it blank.
                         Interlocked.Increment(ref failures);
+                        if (_lastGood.TryGetValue(source.Key, out var previous))
+                        {
+                            listings[source.Key] = previous;
+                        }
+
                         _logger.LogDebug(ex, "Xtream TV: couldn't get the guide for one channel");
                     }
                     finally
@@ -137,6 +158,23 @@ public sealed partial class GuideFileBuilder
         finally
         {
             _buildLock.Release();
+        }
+    }
+
+    private async Task<IReadOnlyList<XtreamListing>> FetchAsync(XtreamConnection connection, string streamId, CancellationToken cancellationToken)
+    {
+        var delay = _firstRetryDelay;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await _client.GetGuideListingsAsync(connection, streamId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests && attempt < MaxAttempts)
+            {
+                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                delay *= 2;
+            }
         }
     }
 

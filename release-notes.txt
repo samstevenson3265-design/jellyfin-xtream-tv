@@ -1,7 +1,1 @@
-Sky-style Live TV guide. Jellyfin's own Live TV section (and its guide on the TV) now shows your chosen channel line-up, numbered like Sky: 101 BBC One, 401 Sky Sports Main Event, 501 Sky News and so on, with what's on now and next from your provider.
-
-Best quality on the main number: where a channel comes in several versions, the best one (UHD, then FHD, then HD, then SD) takes the number. Spare versions of sports channels are kept as Backup Sports from 801, in case the main one buffers.
-
-Groups: Entertainment, Movies, Music, UK Sports, Event-only UHD, News, Kids, International Sports, Backup Sports, EFL (Reading FC on 870) and UK Sport Live Event Overflow (TNT Sports 5-10, Sky Sports+ streams and TNT event streams from 901).
-
-To switch it on, add the "Xtream TV" tuner and the Xtream TV guide in Dashboard > Live TV. Your existing Xtream Live TV, Films and Series sections are unchanged.
+Guide fix: the provider was refusing some programme-info requests because they came too quickly, so about a third of the guide channels showed no information. The add-on now asks two at a time with a short pause, waits and retries when the provider says "too many", and keeps a channel's last good listings if a refresh fails.

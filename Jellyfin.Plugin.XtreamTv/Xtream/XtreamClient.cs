@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -642,13 +643,23 @@ public sealed class XtreamClient
                 return await JsonDocument.ParseAsync(stream, default, cancellationToken).ConfigureAwait(false);
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            // Log the action only, never the full URL (it contains the password).
-            var queryStart = url.IndexOf("&action=", StringComparison.Ordinal);
-            var action = queryStart >= 0 ? url[(queryStart + 1)..] : "login";
-            _logger.LogError(ex, "Xtream TV: request failed ({Action})", action);
+            // The provider wants us to slow down; the caller waits and tries again.
+            _logger.LogDebug("Xtream TV: provider asked us to slow down ({Action})", ActionOf(url));
             throw;
         }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        {
+            _logger.LogError(ex, "Xtream TV: request failed ({Action})", ActionOf(url));
+            throw;
+        }
+    }
+
+    private static string ActionOf(string url)
+    {
+        // Log the action only, never the full URL (it contains the password).
+        var queryStart = url.IndexOf("&action=", StringComparison.Ordinal);
+        return queryStart >= 0 ? url[(queryStart + 1)..] : "login";
     }
 }
