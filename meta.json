@@ -1,14 +1,14 @@
 {
   "category": "Live TV",
-  "changelog": "Live sound in sync; no more needless re-encoding.",
+  "changelog": "Sky-style Live TV guide: your chosen channels, Sky numbering, what's on now and next.",
   "description": "Fast, IPTV-app-style Live TV, films and series from an Xtream Codes provider.",
   "guid": "26062f56-bb61-4652-9205-cf24eb04dc1b",
   "name": "Xtream TV",
   "overview": "IPTV-app-style Xtream browsing for Jellyfin",
   "owner": "Sam",
   "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-02T00:00:00Z",
-  "version": "0.5.1.0",
+  "timestamp": "2026-12-04T00:00:00Z",
+  "version": "0.6.0.0",
   "status": "Active",
   "autoUpdate": false,
   "assemblies": []

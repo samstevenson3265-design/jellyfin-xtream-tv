@@ -28,7 +28,17 @@ public record XtreamCategory(string Id, string Name);
 /// <param name="Number">The provider's channel number, if any.</param>
 /// <param name="IsAdult">Whether the provider marks it as adult.</param>
 /// <param name="EpgChannelId">The guide id, if any.</param>
-public record XtreamLiveStream(string StreamId, string Name, string? Icon, int? Number, bool IsAdult, string? EpgChannelId);
+/// <param name="CategoryId">The category id, when the whole list is fetched at once.</param>
+public record XtreamLiveStream(string StreamId, string Name, string? Icon, int? Number, bool IsAdult, string? EpgChannelId, string? CategoryId = null);
+
+/// <summary>
+/// One programme from the provider's guide.
+/// </summary>
+/// <param name="Title">The title as the provider gives it.</param>
+/// <param name="Description">The description, if any.</param>
+/// <param name="StartUtc">When it starts.</param>
+/// <param name="EndUtc">When it ends.</param>
+public record XtreamListing(string Title, string? Description, DateTime StartUtc, DateTime EndUtc);
 
 /// <summary>
 /// A film from the provider.
@@ -163,6 +173,90 @@ public sealed class XtreamClient
 
             return result;
         });
+    }
+
+    /// <summary>
+    /// Gets every live channel the provider has, in the provider's order, with each one's category.
+    /// </summary>
+    /// <param name="connection">The provider connection.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>All live channels.</returns>
+    public Task<IReadOnlyList<XtreamLiveStream>> GetAllLiveStreamsAsync(XtreamConnection connection, CancellationToken cancellationToken)
+    {
+        return GetCachedAsync<IReadOnlyList<XtreamLiveStream>>(connection, "live_streams:all", async () =>
+        {
+            var result = new List<XtreamLiveStream>();
+            using var doc = await GetJsonAsync(connection.ApiUrl("get_live_streams"), cancellationToken).ConfigureAwait(false);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return result;
+            }
+
+            foreach (var element in doc.RootElement.EnumerateArray())
+            {
+                var streamId = JsonRead.String(element, "stream_id");
+                var name = JsonRead.String(element, "name");
+                if (string.IsNullOrWhiteSpace(streamId) || string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                result.Add(new XtreamLiveStream(
+                    streamId,
+                    name.Trim(),
+                    CleanUrl(JsonRead.String(element, "stream_icon")),
+                    JsonRead.Int(element, "num"),
+                    JsonRead.Flag(element, "is_adult"),
+                    JsonRead.String(element, "epg_channel_id"),
+                    JsonRead.String(element, "category_id")));
+            }
+
+            return result;
+        });
+    }
+
+    /// <summary>
+    /// Gets everything the provider's guide has for one channel (usually about a week either side of today).
+    /// </summary>
+    /// <param name="connection">The provider connection.</param>
+    /// <param name="streamId">The channel's stream id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The programmes, in time order.</returns>
+    public async Task<IReadOnlyList<XtreamListing>> GetGuideListingsAsync(XtreamConnection connection, string streamId, CancellationToken cancellationToken)
+    {
+        var result = new List<XtreamListing>();
+        using var doc = await GetJsonAsync(connection.ApiUrl("get_simple_data_table", "stream_id", streamId), cancellationToken).ConfigureAwait(false);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object
+            || !doc.RootElement.TryGetProperty("epg_listings", out var listings)
+            || listings.ValueKind != JsonValueKind.Array)
+        {
+            return result;
+        }
+
+        foreach (var element in listings.EnumerateArray())
+        {
+            if (!long.TryParse(JsonRead.String(element, "start_timestamp"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var start)
+                || !long.TryParse(JsonRead.String(element, "stop_timestamp"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var stop)
+                || stop <= start)
+            {
+                continue;
+            }
+
+            var title = DecodeGuideText(JsonRead.String(element, "title"));
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                continue;
+            }
+
+            result.Add(new XtreamListing(
+                title.Trim(),
+                DecodeGuideText(JsonRead.String(element, "description"))?.Trim(),
+                DateTimeOffset.FromUnixTimeSeconds(start).UtcDateTime,
+                DateTimeOffset.FromUnixTimeSeconds(stop).UtcDateTime));
+        }
+
+        result.Sort((a, b) => a.StartUtc.CompareTo(b.StartUtc));
+        return result;
     }
 
     /// <summary>
@@ -465,6 +559,30 @@ public sealed class XtreamClient
             runTimeTicks,
             rating,
             aired);
+    }
+
+    private static string? DecodeGuideText(string? value)
+    {
+        // Most providers send guide text base64-encoded; a few send it plain.
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
+
+        var buffer = new byte[value.Length];
+        if (Convert.TryFromBase64String(value, buffer, out var length))
+        {
+            try
+            {
+                return new System.Text.UTF8Encoding(false, true).GetString(buffer, 0, length);
+            }
+            catch (ArgumentException)
+            {
+                return value;
+            }
+        }
+
+        return value;
     }
 
     private static string? CleanUrl(string? url)

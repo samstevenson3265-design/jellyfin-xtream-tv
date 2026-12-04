@@ -1,5 +1,7 @@
-Live TV sound in sync: live channels are now repackaged by Jellyfin with clean timing instead of being sent raw to the TV, which on LG TVs could leave the sound a second or more behind. Same video and audio quality; starts about two seconds later. A new "Fastest live TV start" setting switches back to direct play.
+Sky-style Live TV guide. Jellyfin's own Live TV section (and its guide on the TV) now shows your chosen channel line-up, numbered like Sky: 101 BBC One, 401 Sky Sports Main Event, 501 Sky News and so on, with what's on now and next from your provider.
 
-No more needless re-encoding: provider streams rarely state their bitrate, which made Jellyfin re-encode them in software whenever it couldn't play them directly. The add-on now fills in an estimate, so Jellyfin passes the video through untouched. Interlaced channels (common on UK HD) are no longer re-encoded either; the TV deinterlaces them itself.
+Best quality on the main number: where a channel comes in several versions, the best one (UHD, then FHD, then HD, then SD) takes the number. Spare versions of sports channels are kept as Backup Sports from 801, in case the main one buffers.
 
-Tidier episode titles: "Show (2011) - S01E01 - Pilot" now shows as "Pilot".
+Groups: Entertainment, Movies, Music, UK Sports, Event-only UHD, News, Kids, International Sports, Backup Sports, EFL (Reading FC on 870) and UK Sport Live Event Overflow (TNT Sports 5-10, Sky Sports+ streams and TNT event streams from 901).
+
+To switch it on, add the "Xtream TV" tuner and the Xtream TV guide in Dashboard > Live TV. Your existing Xtream Live TV, Films and Series sections are unchanged.

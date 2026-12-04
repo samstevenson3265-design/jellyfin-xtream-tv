@@ -1,8 +1,11 @@
 using Jellyfin.Plugin.XtreamTv.Channels;
+using Jellyfin.Plugin.XtreamTv.Guide;
+using Jellyfin.Plugin.XtreamTv.LiveTv;
 using Jellyfin.Plugin.XtreamTv.Playback;
 using Jellyfin.Plugin.XtreamTv.Xtream;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Channels;
+using MediaBrowser.Controller.LiveTv;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +21,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<XtreamClient>();
         serviceCollection.AddSingleton<StreamSourceBuilder>();
+        serviceCollection.AddSingleton<LineupBuilder>();
+        serviceCollection.AddSingleton<GuideFileBuilder>();
+        serviceCollection.AddSingleton<ITunerHost, XtreamTunerHost>();
         serviceCollection.AddSingleton<IChannel, XtreamLiveChannel>();
         serviceCollection.AddSingleton<IChannel, XtreamFilmsChannel>();
         serviceCollection.AddSingleton<IChannel, XtreamSeriesChannel>();
